@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Логи — Агрегатор погоды{% endblock %}
+{% block content %}
+    <h2>Журнал сбора данных</h2>
+    <p style="margin-bottom:16px; color:#566;">
+        Последние 100 записей, попавших в базу (по времени сбора).
+    </p>
+    {% if rows %}
+    <table>
+        <tr><th>Источник</th><th>Город</th><th>Температура</th><th>Время сбора</th></tr>
+        {% for r in rows %}
+        <tr>
+            <td>{{ r.source }}</td>
+            <td>{{ r.city }}</td>
+            <td>{{ r.temperature if r.temperature is not none else '—' }} °C</td>
+            <td>{{ r.collected_at }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+    {% else %}
+    <div class="empty">Журнал пуст — данные ещё не собирались.</div>
+    {% endif %}
+{% endblock %}

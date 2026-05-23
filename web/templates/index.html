@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Главная — Агрегатор погоды{% endblock %}
+{% block content %}
+    <h2>Последние данные о погоде</h2>
+
+    {% if stats %}
+    <div class="cards">
+        {% for s in stats %}
+        <div class="card">
+            <div class="label">{{ s.source }}</div>
+            <div class="value">{{ s.avg_temp if s.avg_temp is not none else '—' }} °C</div>
+            <div class="label">записей: {{ s.cnt }}</div>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if rows %}
+    <table>
+        <tr>
+            <th>Источник</th><th>Город</th><th>Температура</th>
+            <th>Ветер</th><th>Влажность</th><th>Время измерения</th>
+        </tr>
+        {% for r in rows %}
+        <tr>
+            <td>{{ r.source }}</td>
+            <td>{{ r.city }}</td>
+            <td>{{ r.temperature if r.temperature is not none else '—' }} °C</td>
+            <td>{{ r.wind_speed if r.wind_speed is not none else '—' }} м/с</td>
+            <td>{{ r.humidity if r.humidity is not none else '—' }} %</td>
+            <td>{{ r.measured_at }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+    {% else %}
+    <div class="empty">
+        Данных пока нет. Сервис сбора (collector) добавит их при первом цикле —
+        подождите минуту и обновите страницу.
+    </div>
+    {% endif %}
+{% endblock %}

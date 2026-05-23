@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Аналитика — Агрегатор погоды{% endblock %}
+{% block content %}
+    <h2>Аналитика (Metabase)</h2>
+    <p style="margin-bottom:16px; color:#566;">
+        Дашборды и графики строятся в Metabase. Ниже встроен интерфейс;
+        при первом входе потребуется выполнить начальную настройку Metabase.
+    </p>
+    <iframe src="{{ metabase_url }}" title="Metabase"></iframe>
+{% endblock %}

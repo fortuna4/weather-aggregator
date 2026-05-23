@@ -1,0 +1,104 @@
+# docker-compose.yml — оркестратор всей системы.
+# Поднимает 6 сервисов, каждый в своём контейнере, и связывает их
+# в одну сеть. Запуск всего проекта: docker compose up -d --build
+
+services:
+
+  # ── База данных ───────────────────────────────────────────────
+  postgres:
+    image: postgres:16
+    container_name: weather_postgres
+    environment:
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # init.sql выполнится автоматически при первом старте БД:
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks: [weathernet]
+
+  # ── Сервис сбора и нормализации данных ────────────────────────
+  collector:
+    build: ./collector
+    container_name: weather_collector
+    environment:
+      DB_HOST: postgres
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      OWM_API_KEY: ${OWM_API_KEY}
+      COLLECT_INTERVAL: ${COLLECT_INTERVAL}
+    depends_on:
+      postgres:
+        condition: service_healthy   # ждём готовности БД
+    restart: unless-stopped
+    networks: [weathernet]
+
+  # ── Веб-приложение (отображение) ──────────────────────────────
+  web:
+    build: ./web
+    container_name: weather_web
+    environment:
+      DB_HOST: postgres
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      METABASE_URL: /analytics-app/
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [weathernet]
+
+  # ── Администрирование БД через браузер ────────────────────────
+  pgadmin:
+    image: dpage/pgadmin4:8
+    container_name: weather_pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: "pgadmin@local.dev"
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD}
+      # Чтобы pgAdmin корректно работал за reverse proxy по подпути:
+      PGADMIN_CONFIG_X_FRAME_OPTIONS: "''"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [weathernet]
+
+  # ── Аналитика и дашборды ──────────────────────────────────────
+  metabase:
+    image: metabase/metabase:v0.49.6
+    container_name: weather_metabase
+    environment:
+      MB_SITE_URL: http://localhost/analytics-app/
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [weathernet]
+
+  # ── Единая точка входа (reverse proxy) ────────────────────────
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: weather_nginx
+    ports:
+      - "80:80"          # ЕДИНСТВЕННЫЙ порт, открытый наружу
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - web
+      - pgadmin
+      - metabase
+    networks: [weathernet]
+
+# Именованный том для данных PostgreSQL — переживает перезапуски контейнеров.
+volumes:
+  pgdata:
+
+# Внутренняя сеть: сервисы видят друг друга по именам (postgres, web, ...).
+networks:
+  weathernet:
+    driver: bridge
